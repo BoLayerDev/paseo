@@ -147,6 +147,7 @@ export function filterSelectableAgentModels(
 }
 
 export interface ProviderSnapshotEntry {
+  authentication?: { sourceId: string; credentialType: string };
   provider: AgentProvider;
   status: ProviderStatus;
   enabled: boolean;

@@ -2,6 +2,9 @@ import { validateWorktreePath } from "../../utils/worktree-path.js";
 import type { PluginHookPayload } from "@getpaseo/plugin/server";
 import type { PluginLifecycleBeforeName, PluginWireBeforeRequests } from "./lifecycle/index.js";
 import { SessionAttachments, type SessionOpenPlugin } from "./session-attachments.js";
+import { AuthenticationService } from "../authentication/index.js";
+import { z } from "zod";
+import type { AuthSource } from "@getpaseo/protocol/messages";
 import type { UsageScope } from "@getpaseo/plugin/server/usage";
 import {
   ProviderInspectionSchema,
@@ -29,7 +32,6 @@ import type {
   TunnelProviderStatus,
   TunnelTarget,
 } from "@getpaseo/plugin/server";
-import { z } from "zod";
 import { validateBeforeRequest, validateBeforeResult } from "./lifecycle/index.js";
 import { fork } from "node:child_process";
 import path from "node:path";
@@ -76,6 +78,8 @@ import {
 const REQUEST_TIMEOUT_MS = 30_000;
 const WORKTREE_MANAGER_TIMEOUT_MS = 120_000;
 const TOOL_CALL_TIMEOUT_MS = 10 * 60_000;
+// Outlives the 10-minute sign-in attempt deadline so the attempt, not the RPC, decides the outcome.
+const AUTHENTICATE_TIMEOUT_MS = 640_000;
 
 const worktreeCreateResultSchema = z
   .object({ type: z.literal("created"), path: z.string().min(1) })
@@ -160,6 +164,8 @@ interface LoadedPlugin {
   providers: readonly PluginProviderMetadata[];
   usageSources: readonly PluginUsageSourceMetadata[];
   tunnelProviders: readonly PluginTunnelProviderMetadata[];
+  authenticationSources: readonly Omit<AuthSource, "status">[];
+  authRequests: Map<string, AbortController>;
   child: PluginChild | null;
   outputCapture: PluginOutputCapture | null;
   pending: Map<string, PendingInvocation>;
@@ -374,6 +380,8 @@ function isWorktreeManagerRequest(message: PluginProcessRequest): boolean {
 
 function requestTimeoutMs(message: PluginProcessRequest): number | null {
   if (message.type === "tool.call") return TOOL_CALL_TIMEOUT_MS;
+  if (message.type === "auth.call" && message.operation === "authenticate")
+    return AUTHENTICATE_TIMEOUT_MS;
   if (isWorktreeManagerRequest(message)) return WORKTREE_MANAGER_TIMEOUT_MS;
   // An updater runs as long as it needs; daemon shutdown aborts it.
   if (message.type === "provider.installation.update") return null;
@@ -393,6 +401,7 @@ function send(child: PluginChild, message: PluginProcessRequest): Promise<void> 
 }
 
 export class PluginRuntime {
+  readonly authentication: AuthenticationService;
   private readonly plugins = new Map<string, LoadedPlugin>();
   private readonly pendingEvents = new Set<Promise<void>>();
   private readonly logTails = new Map<string, PluginLogTail>();
@@ -411,6 +420,12 @@ export class PluginRuntime {
     private readonly dependencies: PluginRuntimeDependencies = {},
   ) {
     this.logger = logger.child({ module: "plugins" });
+    this.authentication = new AuthenticationService({ logger: this.logger });
+    this.authentication.subscribe((sourceId) => {
+      for (const loaded of this.plugins.values())
+        if (loaded.child?.connected)
+          void send(loaded.child, { type: "auth.changed", sourceId }).catch(() => {});
+    });
     this.spawnChild = dependencies.spawnChild ?? (() => spawnPluginChild());
     this.sessionHost = dependencies.sessionHost ?? null;
     this.notifications = new PluginNotificationDispatcher({
@@ -467,6 +482,7 @@ export class PluginRuntime {
       await this.stopPlugin(loaded);
       throw new Error(`Plugin start cancelled: ${pluginId}`);
     }
+    this.publishAuthentication(loaded);
     this.plugins.set(pluginId, loaded);
     this.appendLog(pluginId, "stdout", "[paseo] Plugin ready");
   }
@@ -486,6 +502,7 @@ export class PluginRuntime {
       bundle: "",
       clientBundle: bundles.clientBundle ?? "",
     });
+    this.publishAuthentication(loaded);
     this.plugins.set(input.id, loaded);
     this.appendLog(input.id, "stdout", "[paseo] Plugin ready");
   }
@@ -497,6 +514,7 @@ export class PluginRuntime {
   async stopPluginById(pluginId: string): Promise<boolean> {
     const loaded = this.plugins.get(pluginId);
     if (!loaded) return false;
+    this.authentication.unregisterPlugin(pluginId);
     this.plugins.delete(pluginId);
     this.notifications.clearPlugin(pluginId);
     this.rejectPending(loaded, `Plugin stopped: ${pluginId}`);
@@ -1120,6 +1138,8 @@ export class PluginRuntime {
         loaded.pending.delete(requestId);
         if (message.type === "tool.call")
           void send(child, { type: "tool.cancel", requestId }).catch(() => {});
+        if (message.type === "auth.call")
+          void send(child, { type: "auth.cancel", requestId }).catch(() => {});
         if (isWorktreeManagerRequest(message))
           void send(child, { type: "worktree.cancel", requestId }).catch(() => {});
         if (isInstallationRequest(message))
@@ -1138,6 +1158,8 @@ export class PluginRuntime {
               signal?.removeEventListener("abort", cancel);
               if (message.type === "tool.call")
                 void send(child, { type: "tool.cancel", requestId }).catch(() => {});
+              if (message.type === "auth.call")
+                void send(child, { type: "auth.cancel", requestId }).catch(() => {});
               if (message.type === "hook") {
                 void send(child, { type: "hook.cancel", requestId }).catch(() => {});
               }
@@ -1185,12 +1207,14 @@ export class PluginRuntime {
 
   async stopAll(): Promise<void> {
     const loaded = [...this.plugins.values()];
+    for (const plugin of loaded) this.authentication.unregisterPlugin(plugin.id);
     this.plugins.clear();
     this.notifications.clearAll();
     for (const plugin of loaded) {
       this.rejectPending(plugin, `Plugin stopped: ${plugin.id}`);
     }
     await Promise.all(loaded.map((plugin) => this.stopPlugin(plugin)));
+    this.authentication.close();
   }
 
   private async loadDirectoryPlugin(
@@ -1219,6 +1243,8 @@ export class PluginRuntime {
         providers: [],
         usageSources: [],
         tunnelProviders: [],
+        authenticationSources: [],
+        authRequests: new Map(),
         child: null,
         outputCapture: null,
         pending: new Map(),
@@ -1264,6 +1290,12 @@ export class PluginRuntime {
         terminatePluginChild(child);
         throw error;
       });
+    const initializingAuthentication = {
+      id: pluginId,
+      child,
+      authenticationSources: [] as readonly Omit<AuthSource, "status">[],
+      authRequests: new Map<string, AbortController>(),
+    };
     let loaded: LoadedPlugin | null = null;
     let ready: Extract<PluginProcessMessage, { type: "ready" }>;
     try {
@@ -1311,6 +1343,10 @@ export class PluginRuntime {
               fail(new Error(message.error));
             } else if (loaded) {
               this.handleChildMessage(loaded, message);
+            } else if (message.type === "auth.request") {
+              this.handleAuthRequest(initializingAuthentication, message);
+            } else if (message.type === "auth.abort") {
+              initializingAuthentication.authRequests.get(message.requestId)?.abort();
             }
           });
           child.on("close", () => {
@@ -1334,6 +1370,7 @@ export class PluginRuntime {
         },
       );
     } catch (error) {
+      for (const controller of initializingAuthentication.authRequests.values()) controller.abort();
       session.socket.close();
       await sessionAttachment.closed;
       terminatePluginChild(child);
@@ -1353,6 +1390,8 @@ export class PluginRuntime {
       providers: ready.providers ?? [],
       usageSources: ready.usageSources ?? [],
       tunnelProviders: ready.tunnelProviders ?? [],
+      authenticationSources: ready.authenticationSources ?? [],
+      authRequests: initializingAuthentication.authRequests,
       child,
       outputCapture,
       pending,
@@ -1429,7 +1468,121 @@ export class PluginRuntime {
     );
   }
 
+  private publishAuthentication(loaded: LoadedPlugin): void {
+    try {
+      for (const metadata of loaded.authenticationSources)
+        this.authentication.register(
+          metadata,
+          {
+            call: (operation, input, signal) => {
+              const requestId = randomUUID();
+              const abort = () => {
+                const pending = loaded.pending.get(requestId);
+                if (pending) {
+                  clearTimeout(pending.timeout);
+                  loaded.pending.delete(requestId);
+                  pending.reject(new Error("Authentication operation aborted"));
+                }
+                if (loaded.child?.connected)
+                  void send(loaded.child, { type: "auth.cancel", requestId }).catch(() => {});
+              };
+              signal.throwIfAborted();
+              signal.addEventListener("abort", abort, { once: true });
+              return this.request(loaded, {
+                type: "auth.call",
+                requestId,
+                sourceId: metadata.id,
+                operation,
+                input,
+              }).finally(() => signal.removeEventListener("abort", abort));
+            },
+            cancel: (attemptId) => {
+              if (loaded.child?.connected)
+                void send(loaded.child, { type: "auth.cancel", requestId: attemptId }).catch(
+                  () => {},
+                );
+            },
+          },
+          loaded.id,
+        );
+    } catch (error) {
+      this.authentication.unregisterPlugin(loaded.id);
+      void this.stopPlugin(loaded);
+      throw error;
+    }
+  }
+
+  private handleAuthRequest(
+    loaded: Pick<LoadedPlugin, "id" | "child" | "authenticationSources" | "authRequests">,
+    message: Extract<PluginProcessMessage, { type: "auth.request" }>,
+  ): void {
+    const controller = new AbortController();
+    loaded.authRequests.set(message.requestId, controller);
+    void (async () => {
+      if (message.operation === "acquire")
+        return this.authentication.acquire(
+          loaded.id,
+          z
+            .object({ sourceId: z.string(), credentialType: z.string(), forceRefresh: z.boolean() })
+            .parse(message.input),
+          controller.signal,
+        );
+      if (message.operation === "changed") {
+        const { sourceId } = z.object({ sourceId: z.string() }).parse(message.input);
+        if (!loaded.authenticationSources.some((source) => source.id === sourceId))
+          throw new Error("Unknown source");
+        this.authentication.changed(sourceId);
+        return null;
+      }
+      const { attemptId, step } = z
+        .object({ attemptId: z.string(), step: z.unknown().optional() })
+        .parse(message.input);
+      if (message.operation === "publish") {
+        this.authentication.publish(loaded.id, attemptId, step);
+        return null;
+      }
+      if (message.operation === "input")
+        return this.authentication.requestInput(loaded.id, attemptId, step);
+      if (message.operation === "commit") {
+        this.authentication.admitCommit(loaded.id, attemptId);
+        return null;
+      }
+      this.authentication.saved(loaded.id, attemptId);
+      return null;
+    })()
+      .then(
+        (output) => {
+          if (loaded.child?.connected)
+            return send(loaded.child, {
+              type: "auth.response",
+              requestId: message.requestId,
+              output,
+            });
+          return undefined;
+        },
+        () => {
+          if (loaded.child?.connected)
+            return send(loaded.child, {
+              type: "auth.response",
+              requestId: message.requestId,
+              error: "Authentication request failed",
+            });
+          return undefined;
+        },
+      )
+      .catch(() => {})
+      .finally(() => loaded.authRequests.delete(message.requestId));
+  }
+
   private handleChildMessage(loaded: LoadedPlugin, message: PluginProcessMessage): void {
+    if (message.type === "auth.request") {
+      this.handleAuthRequest(loaded, message);
+      return;
+    }
+    if (message.type === "auth.abort") {
+      loaded.authRequests.get(message.requestId)?.abort();
+      return;
+    }
     if (message.type === "hooks.changed") {
       loaded.hooks = message.hooks;
       return;
@@ -1814,6 +1967,7 @@ export class PluginRuntime {
     loaded.sessionSocket?.peerClosed();
     const wasPublished = this.plugins.get(loaded.id) === loaded;
     if (wasPublished) {
+      this.authentication.unregisterPlugin(loaded.id);
       this.plugins.delete(loaded.id);
     }
     this.notifications.clearPlugin(loaded.id);
@@ -1885,6 +2039,8 @@ export class PluginRuntime {
 
   /** Rejects in-flight requests and closes open subscriptions with the reason. */
   private rejectPending(loaded: LoadedPlugin, message: string): void {
+    for (const controller of loaded.authRequests.values()) controller.abort();
+    loaded.authRequests.clear();
     for (const invocation of loaded.pending.values()) {
       clearTimeout(invocation.timeout);
       invocation.reject(new Error(message));

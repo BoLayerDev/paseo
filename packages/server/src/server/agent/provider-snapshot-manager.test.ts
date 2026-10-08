@@ -4560,3 +4560,32 @@ test("listProviderEnvironments isolates per-provider resolveUsageLaunch failures
     manager.destroy();
   }
 });
+
+test("authentication invalidation waits for use and keeps provider sessions", async () => {
+  let checks = 0;
+  const client = createExtraClient("codex", {
+    isAvailable: async () => {
+      checks++;
+      return false;
+    },
+  });
+  const manager = new ProviderSnapshotManager({
+    logger: createTestLogger(),
+    extraClients: { codex: client },
+    providerOverrides: PUBLICATION_PROVIDERS,
+  });
+  try {
+    await manager.warmUpSnapshotForCwd({ providers: ["codex"] });
+    expect(checks).toBe(1);
+    const before = manager.getAgentManagerProviderState().clients.codex;
+    manager.invalidateProviders(["codex"]);
+    await Promise.resolve();
+    expect(checks).toBe(1);
+    expect(manager.getAgentManagerProviderState().clients.codex).toBe(before);
+    await manager.warmUpSnapshotForCwd({ providers: ["codex"] });
+    expect(checks).toBe(2);
+  } finally {
+    await manager.shutdown();
+    manager.destroy();
+  }
+});
