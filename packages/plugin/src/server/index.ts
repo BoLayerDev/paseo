@@ -79,3 +79,5 @@ export type {
   AuthenticationSource,
   PluginAuthentication,
 } from "./authentication.js";
+
+export { AuthenticationError } from "./authentication.js";
