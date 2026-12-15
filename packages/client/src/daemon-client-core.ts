@@ -7756,6 +7756,10 @@ export class DaemonClientCore {
     start: async (sourceId: string, methodId: string, options?: { isLocalClient?: boolean }) => {
       this.requireAuthentication();
       const requestId = this.createRequestId();
+      const effectiveIsLocalClient =
+        options?.isLocalClient === false || this.transport?.local === false
+          ? false
+          : options?.isLocalClient;
       return this.sendCorrelatedSessionRequest({
         requestId,
         message: {
@@ -7763,7 +7767,9 @@ export class DaemonClientCore {
           requestId,
           sourceId,
           methodId,
-          ...(options?.isLocalClient !== undefined ? { isLocalClient: options.isLocalClient } : {}),
+          ...(effectiveIsLocalClient !== undefined
+            ? { isLocalClient: effectiveIsLocalClient }
+            : {}),
         },
         responseType: "authentication.start.response",
       });
