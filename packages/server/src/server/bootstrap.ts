@@ -1156,11 +1156,10 @@ async function assemblePaseoDaemon({
       providerSnapshotManager.replacePluginProviders(pluginRuntime.getProviderRegistrations()),
     );
   };
-  const unsubscribeAuthenticationProviders = pluginRuntime.subscribeAuthenticationProviders(
-    (providers) => {
-      providerSnapshotManager.invalidateProviders(providers);
-    },
-  );
+  const unsubscribeAuthenticationProviders =
+    pluginRuntime.authentication?.subscribe((sourceId) => {
+      providerSnapshotManager.invalidateAuthenticationSource(sourceId);
+    }) ?? (() => {});
   const unsubscribePluginProviders =
     pluginRuntime.subscribeProviderRegistrations(syncPluginProviders);
   const unsubscribeObservedUsage = agentManager.onUsageObserved((agentId, observation) =>

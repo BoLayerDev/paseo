@@ -2054,6 +2054,7 @@ export class VoiceAssistantWebSocketServer {
       tunnelManager: this.tunnelManager ?? undefined,
       mcpServer: this.mcpServer,
       getSourceLocalEndpoint: (source) => this.socketLocalEndpoints.get(source),
+      isSourceLocalClient: (source) => this.isSourceLocalClient(source),
       getConnectedHostBufferedAmount: () => {
         let total = 0;
         for (const socket of this.sessions.keys()) {
@@ -2172,6 +2173,15 @@ export class VoiceAssistantWebSocketServer {
       getPasswordStatus: options.getPasswordStatus,
       setDaemonPassword: options.setDaemonPassword,
     });
+  }
+
+  private isSourceLocalClient(source?: object): boolean {
+    if (!source) return false;
+    const ws = source as WebSocketLike;
+    if (this.socketViaSessionIds.has(ws) || ws instanceof VirtualHostSocket) return false;
+    if (this.pluginSocketIds.has(ws)) return false;
+    const identity = this.socketIdentities.get(ws);
+    return identity?.transport === "direct" && identity.peer === "loopback";
   }
 
   private toConnectedClientIdentity(
