@@ -1671,7 +1671,7 @@ export class ProviderSnapshotManager {
         );
       }
       const fetchedAt = new Date().toISOString();
-      setEntry(
+      const published = setEntry(
         {
           ...base,
           defaultModeId:
@@ -1687,6 +1687,7 @@ export class ProviderSnapshotManager {
         { incomplete: configuredCatalog.incomplete === true },
       );
       if (
+        published &&
         this.catalogCache &&
         discovered &&
         rawCatalog.incomplete !== true &&
