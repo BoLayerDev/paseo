@@ -164,8 +164,10 @@ type ProviderClientFactory = (
   options?: ProviderClientFactoryOptions,
 ) => AgentClient;
 
+type ResolvedProviderDefinition = AgentProviderDefinition & { iconSvg?: string };
+
 interface ResolvedProvider {
-  definition: AgentProviderDefinition;
+  definition: ResolvedProviderDefinition;
   order?: number;
   runtimeSettings?: ProviderRuntimeSettings;
   profileModels: ProviderProfileModel[];
@@ -298,9 +300,9 @@ function mergeRuntimeSettings(
 }
 
 function applyOverrideToDefinition(
-  definition: AgentProviderDefinition,
+  definition: ResolvedProviderDefinition,
   override?: ProviderOverride,
-): AgentProviderDefinition {
+): ResolvedProviderDefinition {
   if (!override) {
     return definition;
   }
@@ -314,9 +316,9 @@ function applyOverrideToDefinition(
 
 function createDerivedDefinition(
   providerId: string,
-  baseDefinition: AgentProviderDefinition,
+  baseDefinition: ResolvedProviderDefinition,
   override: ProviderOverride,
-): AgentProviderDefinition {
+): ResolvedProviderDefinition {
   if (!override.label) {
     throw new Error(`Custom provider '${providerId}' requires a label`);
   }
@@ -896,7 +898,7 @@ function registerBuiltinProviders(
 
 function pickAgentProviderDefinition(
   definition: RegisteredProviderDefinition,
-): AgentProviderDefinition & { iconSvg?: string } {
+): ResolvedProviderDefinition {
   const {
     createClient: _createClient,
     supportsLaunchWrap: _supportsLaunchWrap,
