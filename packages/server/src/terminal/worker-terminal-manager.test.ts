@@ -23,6 +23,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -822,6 +823,8 @@ it.each([
 it.skipIf(isPlatform("win32"))("keeps a manual title when bash sets a title after cd", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "worker-terminal-manager-manual-title-"));
   temporaryDirs.push(cwd);
+  // Bash reports the resolved path (e.g. /private/var on macOS) in $PWD.
+  const shellCwd = realpathSync(cwd);
   manager = await startRealWorkerManager();
   const session = trackTerminal(
     await manager.createTerminal({
@@ -834,7 +837,7 @@ it.skipIf(isPlatform("win32"))("keeps a manual title when bash sets a title afte
 
   const write = (data: string) => session.send({ type: "input", data });
   write('PROMPT_COMMAND=\'printf "\\033]0;shell:%s\\007prompt:%s\\n" "$PWD" "$PWD"\'\r');
-  await waitForCondition(() => session.getTitle() === "shell:" + cwd, 10000);
+  await waitForCondition(() => session.getTitle() === "shell:" + shellCwd, 10000);
 
   expect(await manager.setTerminalTitle(session.id, "ci")).toBe(true);
   expect(session.getTitle()).toBe("ci");
