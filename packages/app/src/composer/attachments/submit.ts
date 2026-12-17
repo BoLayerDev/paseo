@@ -10,6 +10,7 @@ import {
   buildLegacyGitHubAttachmentFromSearchItem,
 } from "@/utils/review-attachments";
 import { workspaceFileAttachmentToAgentAttachment } from "@/attachments/workspace-file";
+import { quoteAttachmentToAgentAttachment } from "@/attachments/quote";
 import { pluginResourceAttachmentToAgentAttachment } from "@/plugins/attachments";
 
 export type ComposerAttachmentSubmitFormat = "forge" | "legacy-github";
@@ -62,6 +63,11 @@ export function splitComposerAttachmentsForSubmit(
 
     if (attachment.kind === "workspace_file") {
       agentAttachments.push(workspaceFileAttachmentToAgentAttachment(attachment));
+      continue;
+    }
+
+    if (attachment.kind === "quote") {
+      agentAttachments.push(quoteAttachmentToAgentAttachment(attachment));
       continue;
     }
 

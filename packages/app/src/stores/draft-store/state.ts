@@ -96,6 +96,20 @@ const ChangeRequestItemSchema = z.strictObject({
   kind: z.literal("change_request"),
   ...ForgeItemFields,
 });
+const QuoteSourceSchema = z.strictObject({
+  serverId: z.string(),
+  agentId: z.string(),
+  messageId: z.string().optional(),
+  start: z.number().int().nonnegative().optional(),
+  end: z.number().int().nonnegative().optional(),
+});
+const QuoteAttachmentSchema = z.strictObject({
+  kind: z.literal("quote"),
+  id: z.string(),
+  quote: z.string(),
+  note: z.string(),
+  source: QuoteSourceSchema.optional(),
+});
 export const UserComposerAttachmentSchema: z.ZodType<UserComposerAttachment> = z.discriminatedUnion(
   "kind",
   [
@@ -113,6 +127,7 @@ export const UserComposerAttachmentSchema: z.ZodType<UserComposerAttachment> = z
         }),
       ]),
     }),
+    QuoteAttachmentSchema,
     z.strictObject({ kind: z.literal("forge_issue"), item: IssueItemSchema }),
     z.strictObject({ kind: z.literal("forge_change_request"), item: ChangeRequestItemSchema }),
     z.strictObject({ kind: z.literal("github_issue"), item: IssueItemSchema }),

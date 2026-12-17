@@ -291,4 +291,29 @@ describe("draft-store normalization", () => {
       attachments: [pickerAttachment],
     });
   });
+
+  it("preserves quoted replies when hydrating a draft", () => {
+    const attachment = {
+      kind: "quote" as const,
+      id: "quote-1",
+      quote: "The daemon owns the session.",
+      note: "Does this hold on Windows?",
+      source: {
+        serverId: "server-1",
+        agentId: "agent-1",
+        messageId: "message-1",
+        start: 10,
+        end: 40,
+      },
+    };
+
+    expect(
+      toDraftInputIfReady({
+        input: { text: "Explain this", attachments: [attachment] },
+        lifecycle: "active",
+        updatedAt: 1,
+        version: 1,
+      }),
+    ).toEqual({ text: "Explain this", attachments: [attachment] });
+  });
 });

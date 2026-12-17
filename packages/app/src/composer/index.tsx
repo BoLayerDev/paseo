@@ -71,6 +71,7 @@ import Square from "lucide-react-native/icons/square";
 import AudioLines from "lucide-react-native/icons/audio-lines";
 import CircleDot from "lucide-react-native/icons/circle-dot";
 import FileText from "lucide-react-native/icons/file-text";
+import MessageSquareQuote from "lucide-react-native/icons/message-square-quote";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import ImageIcon from "lucide-react-native/icons/image";
 import ClipboardPaste from "lucide-react-native/icons/clipboard-paste";
@@ -397,6 +398,8 @@ interface RenderAttachmentTrayArgs {
     removeFile: string;
     openGithub: (kind: string, numberLabel: string) => string;
     removeGithub: (kind: string, numberLabel: string) => string;
+    openQuote: string;
+    removeQuote: string;
   };
 }
 
@@ -509,6 +512,20 @@ function renderComposerAttachmentPill(args: RenderComposerAttachmentPillArgs): R
         onRemove={onRemove}
         openImageLabel={labels.openImage}
         removeImageLabel={labels.removeImage}
+      />
+    );
+  }
+  if (attachment.kind === "quote") {
+    return (
+      <QuoteAttachmentPill
+        key={`quote:${attachment.id}`}
+        attachment={attachment}
+        index={index}
+        disabled={disabled}
+        onOpen={onOpen}
+        onRemove={onRemove}
+        openLabel={labels.openQuote}
+        removeLabel={labels.removeQuote}
       />
     );
   }
@@ -827,6 +844,52 @@ function WorkspaceFileAttachmentPill({
         icon={filePillIcon}
         title={fileName}
         subtitle={getWorkspaceFileAttachmentSubtitle(attachment)}
+      />
+    </AttachmentPill>
+  );
+}
+
+interface QuoteAttachmentPillProps {
+  attachment: Extract<ComposerAttachment, { kind: "quote" }>;
+  index: number;
+  disabled: boolean;
+  onOpen: (attachment: ComposerAttachment) => void;
+  onRemove: (index: number) => void;
+  openLabel: string;
+  removeLabel: string;
+}
+
+function QuoteAttachmentPill({
+  attachment,
+  index,
+  disabled,
+  onOpen,
+  onRemove,
+  openLabel,
+  removeLabel,
+}: QuoteAttachmentPillProps) {
+  const { t } = useTranslation();
+  const handleOpen = useCallback(() => {
+    onOpen(attachment);
+  }, [onOpen, attachment]);
+  const handleRemove = useCallback(() => {
+    onRemove(index);
+  }, [onRemove, index]);
+  const excerpt = attachment.quote.trim().split("\n")[0] ?? "";
+  const note = attachment.note.trim();
+  return (
+    <AttachmentPill
+      testID="composer-quote-attachment-pill"
+      onOpen={handleOpen}
+      onRemove={handleRemove}
+      openAccessibilityLabel={openLabel}
+      removeAccessibilityLabel={removeLabel}
+      disabled={disabled}
+    >
+      <AttachmentLabel
+        icon={quotePillIcon}
+        title={excerpt || t("composer.attachments.quote")}
+        subtitle={note || t("composer.attachments.quote")}
       />
     </AttachmentPill>
   );
@@ -2435,6 +2498,8 @@ function ComposerContentImpl({
             t("composer.attachments.openGithub", { kind, number: numberLabel }),
           removeGithub: (kind: string, numberLabel: string) =>
             t("composer.attachments.removeGithub", { kind, number: numberLabel }),
+          openQuote: t("composer.attachments.openQuote"),
+          removeQuote: t("composer.attachments.removeQuote"),
         },
       }),
     [
@@ -2864,6 +2929,7 @@ const ThemedPaperclip = withUnistyles(Paperclip);
 const ThemedImageIcon = withUnistyles(ImageIcon);
 const ThemedClipboardPaste = withUnistyles(ClipboardPaste);
 const ThemedFileText = withUnistyles(FileText);
+const ThemedMessageSquareQuote = withUnistyles(MessageSquareQuote);
 const iconForegroundMapping = (theme: Theme) => ({ color: theme.colors.foreground });
 const iconForegroundMutedMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
@@ -2880,6 +2946,9 @@ const githubIssuePillIcon = (
   <ThemedCircleDot size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />
 );
 const filePillIcon = <ThemedFileText size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />;
+const quotePillIcon = (
+  <ThemedMessageSquareQuote size={ICON_SIZE.sm} uniProps={iconForegroundMutedMapping} />
+);
 
 const pendingFilePillIcon = (
   <ThemedAttachmentSpinner size={18} uniProps={iconForegroundMutedMapping} />

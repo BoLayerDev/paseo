@@ -473,6 +473,10 @@ export function openComposerAttachment(input: OpenComposerAttachmentInput): void
     }
     return;
   }
+  if (input.attachment.kind === "quote") {
+    // The quote editor owns this press; it is wired with the composer UI.
+    return;
+  }
   if (isWorkspaceAttachment(input.attachment)) {
     input.openWorkspaceAttachment({ attachment: input.attachment });
     return;

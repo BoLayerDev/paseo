@@ -103,10 +103,33 @@ export interface WorkspaceFileComposerAttachment {
   selection: WorkspaceFileSelection;
 }
 
+/** Where a quoted reply came from, so the app can show the source and jump back to it. */
+export interface QuoteSource {
+  serverId: string;
+  agentId: string;
+  messageId?: string;
+  /** Character offsets in the source message's text, when the platform reports them. */
+  start?: number;
+  end?: number;
+}
+
+/**
+ * A passage the user selected in an agent message, with the note they wrote about it.
+ * It stays editable as a composer pill and reaches the agent as a text attachment.
+ */
+export interface QuoteComposerAttachment {
+  kind: "quote";
+  id: string;
+  quote: string;
+  note: string;
+  source?: QuoteSource;
+}
+
 export type UserComposerAttachment =
   | { kind: "image"; metadata: AttachmentMetadata }
   | { kind: "file"; attachment: UploadedFileAttachment }
   | WorkspaceFileComposerAttachment
+  | QuoteComposerAttachment
   | PluginResourceComposerAttachment
   // An attachment taken back from a queued message. The host already holds it in wire form.
   | { kind: "agent_attachment"; attachment: AgentAttachment }
