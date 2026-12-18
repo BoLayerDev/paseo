@@ -13,6 +13,7 @@ import type { PendingQuote } from "@/stores/quote-draft-store";
 
 interface QuoteNoteEditorProps {
   pending: PendingQuote;
+  initialNote?: string;
   onCancel: () => void;
   onAdd: (note: string) => void;
 }
@@ -22,9 +23,14 @@ interface QuoteNoteEditorProps {
  * composer, so typing, dictation and keyboard insets behave like a normal message.
  * Enter adds the quote; Shift+Enter keeps a line break.
  */
-export function QuoteNoteEditor({ pending, onCancel, onAdd }: QuoteNoteEditorProps) {
+export function QuoteNoteEditor({
+  pending,
+  initialNote = "",
+  onCancel,
+  onAdd,
+}: QuoteNoteEditorProps) {
   const { t } = useTranslation();
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(initialNote);
   const add = useCallback(() => onAdd(note), [note, onAdd]);
   const handleKeyPress = useCallback(
     (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {

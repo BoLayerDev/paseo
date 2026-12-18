@@ -2126,8 +2126,23 @@ function ComposerContentImpl({
     [removeAttachment, selectedAttachments, setSelectedAttachments],
   );
 
+  const [editingQuoteId, setEditingQuoteId] = useState<string | null>(null);
+  const editingQuote = useMemo(
+    () =>
+      editingQuoteId
+        ? selectedAttachments.find(
+            (attachment): attachment is Extract<ComposerAttachment, { kind: "quote" }> =>
+              attachment.kind === "quote" && attachment.id === editingQuoteId,
+          )
+        : undefined,
+    [editingQuoteId, selectedAttachments],
+  );
   const handleOpenAttachment = useCallback(
     (attachment: ComposerAttachment) => {
+      if (attachment.kind === "quote") {
+        setEditingQuoteId(attachment.id);
+        return;
+      }
       openComposerAttachment({
         attachment,
         setLightboxMetadata,
@@ -2139,6 +2154,56 @@ function ComposerContentImpl({
     },
     [openAttachment],
   );
+  const saveEditedQuote = useCallback(
+    (note: string) => {
+      if (!editingQuote) return;
+      setSelectedAttachments((current) =>
+        current.map((attachment) =>
+          attachment.kind === "quote" && attachment.id === editingQuote.id
+            ? { ...attachment, note }
+            : attachment,
+        ),
+      );
+      setEditingQuoteId(null);
+    },
+    [editingQuote, setSelectedAttachments],
+  );
+  const cancelEditedQuote = useCallback(() => setEditingQuoteId(null), []);
+  const editingQuotePending = useMemo(
+    () => (editingQuote ? { quote: editingQuote.quote } : null),
+    [editingQuote],
+  );
+  const quoteEditor = useMemo(() => {
+    if (editingQuote && editingQuotePending) {
+      return (
+        <QuoteNoteEditor
+          key={editingQuote.id}
+          pending={editingQuotePending}
+          initialNote={editingQuote.note}
+          onCancel={cancelEditedQuote}
+          onAdd={saveEditedQuote}
+        />
+      );
+    }
+    if (pendingQuote) {
+      return (
+        <QuoteNoteEditor
+          pending={pendingQuote}
+          onCancel={cancelPendingQuote}
+          onAdd={addPendingQuote}
+        />
+      );
+    }
+    return null;
+  }, [
+    editingQuote,
+    editingQuotePending,
+    cancelEditedQuote,
+    saveEditedQuote,
+    pendingQuote,
+    cancelPendingQuote,
+    addPendingQuote,
+  ]);
 
   const handleCancelAgent = useCallback(() => {
     const targetAgentId = agentIdRef.current;
@@ -2699,13 +2764,7 @@ function ComposerContentImpl({
         inputWrapperStyle={inputWrapperStyle}
         attachmentSlot={
           <>
-            {pendingQuote ? (
-              <QuoteNoteEditor
-                pending={pendingQuote}
-                onCancel={cancelPendingQuote}
-                onAdd={addPendingQuote}
-              />
-            ) : null}
+            {quoteEditor}
             {attachmentTray}
           </>
         }
