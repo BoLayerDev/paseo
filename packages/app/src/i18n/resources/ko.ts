@@ -223,6 +223,8 @@ export const ko: TranslationResources = {
       quote: "인용 답장",
       openQuote: "인용 답장 열기",
       removeQuote: "인용 답장 제거",
+      quoteAction: "채팅에 인용",
+      quoteNotePlaceholder: "메모 추가(선택 사항)",
       element: "요소",
       openBrowserElement: "브라우저 요소 첨부 열기",
       removeBrowserElement: "브라우저 요소 첨부 제거",

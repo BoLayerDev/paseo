@@ -223,6 +223,8 @@ export const ar: TranslationResources = {
       quote: "رد مقتبس",
       openQuote: "فتح الرد المقتبس",
       removeQuote: "إزالة الرد المقتبس",
+      quoteAction: "اقتباس في الدردشة",
+      quoteNotePlaceholder: "أضف ملاحظة (اختياري)",
       element: "عنصر",
       openBrowserElement: "افتح مرفق عنصر المتصفح",
       removeBrowserElement: "إزالة مرفق عنصر المتصفح",

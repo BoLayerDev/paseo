@@ -225,6 +225,8 @@ export const fr: TranslationResources = {
       quote: "Réponse citée",
       openQuote: "Ouvrir la réponse citée",
       removeQuote: "Retirer la réponse citée",
+      quoteAction: "Citer dans le chat",
+      quoteNotePlaceholder: "Ajouter une note (facultatif)",
       element: "Élément",
       openBrowserElement: "Ouvrir l’élément de navigateur joint",
       removeBrowserElement: "Retirer l’élément de navigateur joint",

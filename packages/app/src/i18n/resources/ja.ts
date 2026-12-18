@@ -224,6 +224,8 @@ export const ja: TranslationResources = {
       quote: "引用返信",
       openQuote: "引用返信を開く",
       removeQuote: "引用返信を削除",
+      quoteAction: "チャットに引用",
+      quoteNotePlaceholder: "メモを追加（任意）",
       element: "要素",
       openBrowserElement: "ブラウザ要素の添付ファイルを開く",
       removeBrowserElement: "ブラウザ要素の添付ファイルを削除",

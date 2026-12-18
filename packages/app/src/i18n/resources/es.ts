@@ -224,6 +224,8 @@ export const es: TranslationResources = {
       quote: "Respuesta citada",
       openQuote: "Abrir respuesta citada",
       removeQuote: "Quitar respuesta citada",
+      quoteAction: "Citar en el chat",
+      quoteNotePlaceholder: "Añade una nota (opcional)",
       element: "Elemento",
       openBrowserElement: "Abrir archivo adjunto de elemento del navegador",
       removeBrowserElement: "Eliminar el archivo adjunto del elemento del navegador",

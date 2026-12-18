@@ -182,6 +182,8 @@ import { insertAtSelection } from "@/composer/insert-text";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
 import { forgeItemKey } from "@/composer/attachments/forge-item-key";
 import { RestoredAttachmentPill } from "@/composer/attachments/restored-pill";
+import { QuoteNoteEditor } from "@/composer/quote/quote-note-editor";
+import { useQuoteDraftStore } from "@/stores/quote-draft-store";
 import type { RestoredQueuedMessage } from "@/composer/queue/actions";
 import { ComposerQueueTrack } from "@/composer/queue/track";
 import { ComposerInputCap } from "@/composer/dock";
@@ -1379,6 +1381,29 @@ function ComposerContentImpl({
     onOpenWorkspaceAttachment,
   });
   const setSelectedAttachments = onChangeAttachments;
+  const pendingQuote = useQuoteDraftStore((state) => state.pendingByAgent[agentId]);
+  const closePendingQuote = useQuoteDraftStore((state) => state.close);
+  const cancelPendingQuote = useCallback(
+    () => closePendingQuote(agentId),
+    [closePendingQuote, agentId],
+  );
+  const addPendingQuote = useCallback(
+    (note: string) => {
+      if (!pendingQuote) return;
+      setSelectedAttachments((current) => [
+        ...current,
+        {
+          kind: "quote",
+          id: crypto.randomUUID(),
+          quote: pendingQuote.quote,
+          note,
+          source: { serverId, agentId },
+        },
+      ]);
+      closePendingQuote(agentId);
+    },
+    [pendingQuote, setSelectedAttachments, closePendingQuote, serverId, agentId],
+  );
   const checkoutStatusQuery = useCheckoutStatusQuery({ serverId, cwd });
   const supportsForgeSearch = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.forgeSearch === true,
@@ -2672,7 +2697,18 @@ function ComposerContentImpl({
         onSelectionChange={handleSelectionChange}
         onFocusChange={handleFocusChange}
         inputWrapperStyle={inputWrapperStyle}
-        attachmentSlot={attachmentTray}
+        attachmentSlot={
+          <>
+            {pendingQuote ? (
+              <QuoteNoteEditor
+                pending={pendingQuote}
+                onCancel={cancelPendingQuote}
+                onAdd={addPendingQuote}
+              />
+            ) : null}
+            {attachmentTray}
+          </>
+        }
         inputMode={inputMode}
         readOnly={readOnly}
         textReplacement={textReplacement}

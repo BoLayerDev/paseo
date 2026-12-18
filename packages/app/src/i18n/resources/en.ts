@@ -221,6 +221,8 @@ export const en = {
       quote: "Quoted reply",
       openQuote: "Open quoted reply",
       removeQuote: "Remove quoted reply",
+      quoteAction: "Quote in chat",
+      quoteNotePlaceholder: "Add a note (optional)",
       element: "Element",
       openBrowserElement: "Open browser element attachment",
       removeBrowserElement: "Remove browser element attachment",

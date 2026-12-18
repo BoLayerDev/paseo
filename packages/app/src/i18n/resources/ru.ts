@@ -224,6 +224,8 @@ export const ru: TranslationResources = {
       quote: "Ответ с цитатой",
       openQuote: "Открыть ответ с цитатой",
       removeQuote: "Удалить ответ с цитатой",
+      quoteAction: "Цитировать в чат",
+      quoteNotePlaceholder: "Добавить заметку (необязательно)",
       element: "Элемент",
       openBrowserElement: "Открыть вложение с элементом браузера",
       removeBrowserElement: "Удалить вложение с элементом браузера",

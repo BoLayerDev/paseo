@@ -32,6 +32,7 @@ import {
 import { MarkdownStreamingContext } from "./streaming-context";
 import { useMarkdownSource, type MarkdownImageContext } from "./images";
 import { useMarkdownOccurrenceContext } from "./occurrence-context";
+import { useQuoteSelection } from "@/chat-selection/quote-selection";
 
 import { MermaidFence, splitMermaidFences } from "./fence/mermaid";
 
@@ -251,6 +252,30 @@ const MarkdownPart = memo(function MarkdownPart({
     imageOccurrence,
   );
   const { t } = useTranslation();
+  const quoteSelection = useQuoteSelection();
+  const contextMenuItems = useMemo(
+    () =>
+      quoteSelection
+        ? [
+            {
+              text: t("composer.attachments.quoteAction"),
+              onPress: ({
+                text: selectedText,
+                selection,
+              }: {
+                text: string;
+                selection: { start: number; end: number };
+              }) =>
+                quoteSelection.onQuote({
+                  quote: selectedText,
+                  start: selection.start,
+                  end: selection.end,
+                }),
+            },
+          ]
+        : undefined,
+    [quoteSelection, t],
+  );
   const toast = useOptionalToast();
   const [image, setImage] = useState<ImageLightboxSource | null>(null);
   // What a link is, for pressing it and for its menu alike.
@@ -330,6 +355,7 @@ const MarkdownPart = memo(function MarkdownPart({
                 streamingAnimation={false}
                 onLinkPress={pressLink}
                 onImagePress={pressImage}
+                contextMenuItems={contextMenuItems}
                 renderers={isWeb ? WEB_RENDERERS : undefined}
               />
             ),

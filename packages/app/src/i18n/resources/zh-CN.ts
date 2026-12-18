@@ -223,6 +223,8 @@ export const zhCN: TranslationResources = {
       quote: "引用回复",
       openQuote: "打开引用回复",
       removeQuote: "移除引用回复",
+      quoteAction: "引用到聊天",
+      quoteNotePlaceholder: "添加备注（可选）",
       element: "元素",
       openBrowserElement: "打开浏览器元素附件",
       removeBrowserElement: "移除浏览器元素附件",

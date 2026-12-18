@@ -224,6 +224,8 @@ export const ptBR: TranslationResources = {
       quote: "Resposta citada",
       openQuote: "Abrir resposta citada",
       removeQuote: "Remover resposta citada",
+      quoteAction: "Citar no chat",
+      quoteNotePlaceholder: "Adicionar uma nota (opcional)",
       element: "Elemento",
       openBrowserElement: "Abrir anexo de elemento do navegador",
       removeBrowserElement: "Remover anexo de elemento do navegador",
